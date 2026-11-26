@@ -21,10 +21,10 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 ## 2. Tập A: sửa tay và tune
 
-| Cấu hình | Xóa | Thêm | Sửa | Chi phí |
-|---|---:|---:|---:|---:|
-| Gốc | 62 | 7 | 2 | 26.6 |
-| `best_config.json` | 12 | 11 | 2 | 15.6 |
+| Cấu hình           | Xóa | Thêm | Sửa | Chi phí |
+| ------------------ | --: | ---: | --: | ------: |
+| Gốc                |  62 |    7 |   2 |    26.6 |
+| `best_config.json` |  12 |   11 |   2 |    15.6 |
 
 - Tham số đã đổi trong `best_config.json`: `score_thr` 0.1 → 0.4, `min_points` 0 → 10 (sweep 5 mức `score_thr` × 3 mức `min_points`).
 - Kết quả leave-one-out:
@@ -39,11 +39,11 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 ![so sánh](../../d14_2A202603333/compare/s02f51.jpg)
 
-| Frame | Gốc | Tuned |
-|---|---:|---:|
-| s02f51 | 12.3 | 2.4 |
-| s04f56 | 6.6 | 3.3 |
-| s05f25 | 7.7 | 9.9 |
+| Frame    |      Gốc |    Tuned |
+| -------- | -------: | -------: |
+| s02f51   |     12.3 |      2.4 |
+| s04f56   |      6.6 |      3.3 |
+| s05f25   |      7.7 |      9.9 |
 | **Tổng** | **26.6** | **15.6** |
 
 - `scripts/pp_compare.py` báo **giảm 41%** công sửa trên tập A (26.6 → 15.6).
@@ -51,14 +51,26 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 ## 4. Tập B
 
-Số đo từ `scripts/pp_prelabel.py --frames d14_<ID>/frames_B.txt --config d14_<ID>/best_config.json --gt d14_<ID>/ref_B.json`:
+Số đo từ `scripts/pp_prelabel.py --frames d14_2A202603333/frames_B.txt --config d14_2A202603333/best_config.json --gt d14_2A202603333/ref_B.json` (12 frame, `ref_B.json` có 156 hộp; 155 hộp trong phạm vi 50 m):
 
-| Xóa | Thêm | Sửa | Chi phí |
-|---:|---:|---:|---:|
-| | | | |
+| Cấu hình              | Dự đoán | Xóa | Thêm | Sửa |  Chi phí |
+| --------------------- | ------: | --: | ---: | --: | -------: |
+| Gốc (`score_thr=0.1`) |     347 | 216 |   24 |   8 |     92.8 |
+| `best_config.json`    |     195 |  70 |   30 |   6 | **54.0** |
 
-- Loại box tốn công sửa nhất ở tập B: ...
+- Cấu hình đã tune vẫn giảm khoảng **42%** công sửa trên tập B (92.8 → 54.0), gần với mức giảm 41% ở tập A. Cấu hình chọn trên 3 frame không bị overfit nặng.
+- Loại box tốn công sửa nhất ở tập B: **box bị sót (thêm, 30 × 1.0 = 30.0 điểm, khoảng 56% chi phí)**. Khi tune, xóa đã giảm mạnh, nên giờ phần thêm chiếm nhiều nhất. Theo lớp (ước tính bằng BEV IoU ≥ 0.3 với `pred_B.json`):
+  - Cyclist sót 11 và Pedestrian sót 9: người đi xe máy hoặc đi bộ ở xa có score dưới 0.4 nên bị ngưỡng lọc mất.
+  - Bus sót 6 và Truck sót 1: mô hình KITTI không có hai lớp này. Xe buýt sát bên xe thu dữ liệu chỉ thành vài box Car ngắn hoặc không có box.
+
+  Phần xóa còn 70 box (21.0 điểm), gồm:
+  - 9 box trên chính xe thu dữ liệu (có ở 9/12 frame);
+  - Cyclist giả ở hàng rào, bụi cây, thân cây. Riêng s03f25 và s03f41 chỉ còn 4–5 vật thật nhưng mỗi frame có 12–13 box dự đoán.
 
 ## 5. Giới hạn
 
-- Nêu ít nhất 2 giới hạn (ví dụ: chỉ 3 frame tune; model KITTI không có Truck/Bus; chi phí là công thức, chưa phải thời gian sửa thật): ...
+- **Chỉ tune trên 3 frame.** Leave-one-out cho thấy ngưỡng tốt nhất đổi theo frame (0.3 / 0.4 / 0.5). Tập B giảm tương đương tập A, nhưng 12 frame vẫn là mẫu nhỏ.
+- **Mô hình KITTI không có Truck/Bus.** Lớp này luôn phải thêm tay. Ngưỡng score không sửa được; cần mô hình huấn luyện có Truck/Bus hoặc luật hậu xử lý gộp box.
+- **Box trên xe thu dữ liệu** xuất hiện lặp lại ở hầu hết frame. Có thể bỏ bằng một luật đơn giản (xóa box có tâm cách LiDAR < 2.5 m); hiện chưa có trong `Config`.
+- **Chi phí là công thức** (0.3/1.0/0.5), chưa phải thời gian sửa thật. Ví dụ vẽ một Bus 12 m tốn công hơn nhiều so với thêm một người đi bộ, nhưng cả hai đều tính 1.0.
+- **Nhãn tham chiếu không hoàn hảo.** Vật ở xa trên 40 m có quá ít điểm LiDAR nên khó quyết định có hay không. Các box thêm tay được đặt theo tâm đám điểm và kích thước chuẩn trong GUIDELINE, có thể lệch vài chục cm.

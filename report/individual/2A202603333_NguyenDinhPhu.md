@@ -23,19 +23,31 @@ Ghi **trước** khi chạy `scripts/pp_sweep.py`, rồi commit và push ngay (l
 
 | Cấu hình | Xóa | Thêm | Sửa | Chi phí |
 |---|---:|---:|---:|---:|
-| Gốc | | | | |
-| `best_config.json` | | | | |
+| Gốc | 62 | 7 | 2 | 26.6 |
+| `best_config.json` | 12 | 11 | 2 | 15.6 |
 
-- Tham số đã đổi trong `best_config.json`: ...
-- Kết quả leave-one-out (dán các dòng `scripts/pp_sweep.py` in ra): ...
-- Cấu hình có ổn định trên từng frame không? Vì sao tôi vẫn chọn (hoặc không chọn) nó: ...
+- Tham số đã đổi trong `best_config.json`: `score_thr` 0.1 → 0.4, `min_points` 0 → 10 (sweep 5 mức `score_thr` × 3 mức `min_points`).
+- Kết quả leave-one-out:
+  ```
+  s02f51: cấu hình chọn {'score_thr': '0.3', 'min_points': '10'} → 7.2 (tốt nhất có thể 1.9)
+  s04f56: cấu hình chọn {'score_thr': '0.4', 'min_points': '10'} → 3.3 (tốt nhất có thể 3.3)
+  s05f25: cấu hình chọn {'score_thr': '0.5', 'min_points': '0'} → 12.0 (tốt nhất có thể 7.4)
+  ```
+- Cấu hình có ổn định trên từng frame không? **Chưa ổn định.** Mỗi lượt leave-one-out chọn một ngưỡng khác nhau (0.3 / 0.4 / 0.5), và chỉ s04f56 đạt mức oracle. Ngưỡng tốt nhất phụ thuộc từng frame: s02f51 nhiều Cyclist giả nên cần ngưỡng cao, còn s05f25 nhiều xe xa score thấp nên ngưỡng cao làm mất xe (s05f25 tốt hơn ở ngưỡng gốc). Tôi vẫn chọn 0.4 vì đó là đáy chữ U trên tổng 3 frame, nằm giữa các lựa chọn leave-one-out, và giảm chi phí mạnh ở 2/3 frame. Với chỉ 3 frame, kết quả này có nguy cơ overfit; tập B sẽ kiểm tra lại. `min_points=10` chỉ giảm thêm 0.6 (bớt 2 box xóa), nên đóng góp chính là `score_thr`.
 
 ## 3. Trước/sau (bước 8)
 
-![so sánh](../../d14_<ID>/compare/<frame>.jpg)
+![so sánh](../../d14_2A202603333/compare/s02f51.jpg)
 
-- `scripts/pp_compare.py` báo giảm (hoặc tăng) ...% công sửa trên tập A.
-- Dự đoán ở mục 1 đúng hay sai? Giải thích bằng số box xóa/thêm/sửa: ...
+| Frame | Gốc | Tuned |
+|---|---:|---:|
+| s02f51 | 12.3 | 2.4 |
+| s04f56 | 6.6 | 3.3 |
+| s05f25 | 7.7 | 9.9 |
+| **Tổng** | **26.6** | **15.6** |
+
+- `scripts/pp_compare.py` báo **giảm 41%** công sửa trên tập A (26.6 → 15.6).
+- Dự đoán ở mục 1 đúng hay sai? **Phần lớn đúng.** Tôi dự đoán `score_thr` khoảng 0.4 và sweep chọn đúng 0.4. Số xóa giảm từ 62 xuống 12 (−15.0 điểm), đổi lại thêm tăng từ 7 lên 11 (+4.0 điểm), sửa giữ nguyên 2. Đường chi phí có dạng chữ U như dự đoán: 26.6 (0.1) → 19.2 (0.3) → 16.2 (0.4) → 17.2 (0.5). Ở 0.5, xóa chỉ còn 4 nhưng thêm lên 16, vì mỗi xe thật bị mất tốn 1.0 so với 0.3 cho một box rác. Dự đoán `min_points` ít tác dụng cũng đúng (chỉ chênh 0.3–1.2 điểm ở mỗi ngưỡng). Điểm lệch: s05f25 lại **tệ hơn** sau tune (7.7 → 9.9). Ngưỡng 0.4 bỏ mất 4 vật thật score thấp (xe xa phía trên, vật nhỏ bên phải; thêm từ 4 lên 8). Box trên xe thu dữ liệu ở tâm vẫn còn vì có score cao, và 4 Truck/3 Bus vẫn bị sót ở cả hai cấu hình như đã dự đoán.
 
 ## 4. Tập B
 
